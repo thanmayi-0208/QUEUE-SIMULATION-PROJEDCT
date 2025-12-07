@@ -1,0 +1,126 @@
+let generalQueue = JSON.parse(localStorage.getItem("generalQueue")) || [];
+let seniorQueue = JSON.parse(localStorage.getItem("seniorQueue")) || [];
+let officialQueue = JSON.parse(localStorage.getItem("officialQueue")) || [];
+let servedCount = parseInt(localStorage.getItem("servedCount")) || 0;
+let globalToken = parseInt(localStorage.getItem("globalToken")) || 1;
+
+let totalGeneral = parseInt(localStorage.getItem("totalGeneral")) || 0;
+let totalSenior = parseInt(localStorage.getItem("totalSenior")) || 0;
+let totalOfficial = parseInt(localStorage.getItem("totalOfficial")) || 0;
+
+function saveData() {
+    localStorage.setItem("generalQueue", JSON.stringify(generalQueue));
+    localStorage.setItem("seniorQueue", JSON.stringify(seniorQueue));
+    localStorage.setItem("officialQueue", JSON.stringify(officialQueue));
+    localStorage.setItem("servedCount", servedCount);
+    localStorage.setItem("globalToken", globalToken);
+    localStorage.setItem("totalGeneral", totalGeneral);
+    localStorage.setItem("totalSenior", totalSenior);
+    localStorage.setItem("totalOfficial", totalOfficial);
+}
+
+function updateQueueCounters(){
+    document.getElementById("officialCount").innerText = officialQueue.length;
+    document.getElementById("seniorCount").innerText = seniorQueue.length;
+    document.getElementById("generalCount").innerText = generalQueue.length;
+
+    // Highlight first general token red if priority
+    if(generalQueue.length>0 && generalQueue[0].priority){
+        document.getElementById("generalCount").style.color="red";
+    } else {
+        document.getElementById("generalCount").style.color="white";
+    }
+}
+
+function checkGeneralPriority() {
+    generalQueue.forEach(t => t.priority = false);
+
+    if(generalQueue.length > 0){
+        const firstGeneral = generalQueue[0];
+        let peopleAhead = officialQueue.length + seniorQueue.length;
+        if(peopleAhead > 5){
+            firstGeneral.priority = true;
+        }
+    }
+
+    const generalList = document.getElementById("generalList");
+    generalList.innerHTML = generalQueue.length === 0 
+        ? "<li>No General tokens</li>" 
+        : generalQueue.map(t => 
+            `<li class="${t.served ? 'served' : t.priority ? 'general priority' : 'general'}">
+                ${t.token} - ${t.name} (${t.purpose})
+            </li>`
+          ).join("");
+}
+
+function showQueues() {
+    const officialList = document.getElementById("officialList");
+    const seniorList = document.getElementById("seniorList");
+
+    officialList.innerHTML = officialQueue.length ===0 ? "<li>No Official tokens</li>" :
+        officialQueue.map(t => <li class="${t.served?'served':'official'}">${t.token} - ${t.name} (${t.purpose})</li>).join("");
+
+    seniorList.innerHTML = seniorQueue.length ===0 ? "<li>No Senior tokens</li>" :
+        seniorQueue.map(t => <li class="${t.served?'served':'senior'}">${t.token} - ${t.name} (${t.purpose})</li>).join("");
+
+    checkGeneralPriority();
+    updateQueueCounters();
+}
+
+function showUserDetails(user){
+    const userDiv = document.getElementById("userDetails");
+    let position = 0, peopleAhead = 0;
+
+    if(user.type==="official"){
+        position = officialQueue.findIndex(x=>x.token===user.token)+1;
+        peopleAhead = position-1;
+    } else if(user.type==="senior"){
+        position = seniorQueue.findIndex(x=>x.token===user.token)+1;
+        peopleAhead = officialQueue.length + position-1;
+    } else {
+        position = generalQueue.findIndex(x=>x.token===user.token)+1;
+        peopleAhead = officialQueue.length + seniorQueue.length + position-1;
+    }
+
+    userDiv.innerHTML = `
+        <p><b>Name:</b> ${user.name}</p>
+        <p><b>Token:</b> ${user.token}</p>
+        <p><b>Type:</b> ${user.type.toUpperCase()}</p>
+        <p><b>Purpose:</b> ${user.purpose}</p>
+        <p><b>Position in Queue:</b> ${position}</p>
+        <p><b>People ahead:</b> ${peopleAhead}</p>
+        <p><b>People served:</b> ${servedCount}</p>
+    `;
+}
+
+function generateToken() {
+    let name = document.getElementById("name").value.trim();
+    let type = document.getElementById("type").value;
+    let purpose = document.getElementById("purpose").value;
+
+    if (!name) return alert("Enter your name!");
+
+    let tokenData = {
+        token: globalToken++,
+        name,
+        type,
+        purpose,
+        served: false,
+        time: new Date().toISOString(),
+        priority: false
+    };
+
+    switch(type){
+        case "official": officialQueue.push(tokenData); totalOfficial++; break;
+        case "senior": seniorQueue.push(tokenData); totalSenior++; break;
+        default: generalQueue.push(tokenData); totalGeneral++; break;
+    }
+
+    saveData();
+    showQueues();
+    showUserDetails(tokenData);
+}
+
+document.addEventListener("DOMContentLoaded", ()=>{
+    showQueues();
+});
